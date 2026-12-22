@@ -1303,12 +1303,38 @@
       }
 
       if (state.charts.monthly) state.charts.monthly.destroy();
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const formatChartMonth = (d) => {
+        if (d == null) return '';
+        let raw = typeof d === 'object'
+          ? (d.mm ?? d.month ?? d.label ?? d.stmtMonthYear ?? d.key?.stmtMonthYear ?? d.monthYear ?? '')
+          : d;
+        if (raw && typeof raw === 'object') {
+          raw = raw.mm ?? raw.stmtMonthYear ?? raw.month ?? raw.label ?? raw.value ?? '';
+        }
+        const str = String(raw).trim();
+        if (!str || str === '[object Object]') return '';
+        if (/^\d{1,2}$/.test(str)) {
+          const idx = parseInt(str, 10) - 1;
+          return monthNames[idx] || str;
+        }
+        if (/^\d{6}$/.test(str)) {
+          const idx = parseInt(str.slice(0, 2), 10) - 1;
+          return monthNames[idx] || str;
+        }
+        const monthMatch = str.match(/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i);
+        if (monthMatch) {
+          const m = monthMatch[1].toLowerCase();
+          return m.charAt(0).toUpperCase() + m.slice(1);
+        }
+        return str;
+      };
       state.charts.monthly = new Chart(document.getElementById('monthly-chart'), {
         type: 'bar',
         data: {
-          labels: state.monthlyTotals.map(d => d.month || d.label || ''),
+          labels: state.monthlyTotals.map(d => formatChartMonth(d)),
           datasets: [{
-            data: state.monthlyTotals.map(d => Number(d.total ?? d.amount ?? 0)),
+            data: state.monthlyTotals.map(d => Number(d.amount ?? d.total ?? 0)),
             backgroundColor: '#4f46e5',
             borderRadius: 6
           }]
@@ -1318,8 +1344,19 @@
           maintainAspectRatio: false,
           plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => formatINR(c.raw) } } },
           scales: {
-            x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 } } },
-            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 }, callback: v => '₹' + (v >= 1000 ? v/1000 + 'k' : v) } }
+            x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 }, autoSkip: false } },
+            y: {
+              grid: { color: gridColor },
+              ticks: {
+                color: textColor,
+                font: { size: 10 },
+                callback: v => {
+                  const num = Number(v) || 0;
+                  if (num === 0) return '₹0';
+                  return '₹' + num.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+                }
+              }
+            }
           }
         }
       });
