@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Udhaarify</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    /* Safe area utilities for iOS notch / home indicator */
+    .safe-top {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .safe-bottom {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .main-bottom-pad {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 768px) {
+      .main-bottom-pad {
+        padding-bottom: 2.5rem;
+      }
+    }
+
+    /* Hide scrollbar on horizontal filter chips while preserving scroll */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Tabular numerals for currency alignment */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bottom sheet slide-up animation */
+    @keyframes slideUpSheet {
+      from { transform: translateY(100%); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeInScale {
+      from { transform: scale(0.96); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .sheet-animate {
+      animation: slideUpSheet 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @media (min-width: 768px) {
+      .sheet-animate {
+        animation: fadeInScale 0.2s ease-out forwards;
+      }
+    }
+    .tap-highlight-none {
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 overflow-x-hidden tap-highlight-none">
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 md:left-auto md:max-w-sm z-[120] flex flex-col gap-2 pointer-events-none safe-top"></div>
+
+  <!-- ==================== APP SHELL ==================== -->
+  <div class="min-h-screen flex flex-col md:flex-row">
+
+    <!-- ========== DESKTOP SIDEBAR (hidden on mobile) ========== -->
+    <aside class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30">
+      <div class="p-5 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20 shrink-0">
+          <i data-lucide="credit-card" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base tracking-tight truncate">Udhaarify</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Credit Card Tracker</p>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1">
+        <button data-nav="overview" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span>Overview</span>
+        </button>
+        <button data-nav="bills" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <i data-lucide="receipt" class="w-5 h-5"></i>
+          <span>Bills</span>
+        </button>
+        <button data-nav="analytics" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <i data-lucide="pie-chart" class="w-5 h-5"></i>
+          <span>Analytics</span>
+        </button>
+        <button data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+        <button id="desktop-add-btn" class="w-full min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 transition active:scale-[0.98]">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Bill</span>
+        </button>
+        <div class="flex items-center justify-between px-1">
+          <span id="sidebar-mode-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            Connected
+          </span>
+          <button id="desktop-theme-btn" class="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition" title="Toggle Theme">
+            <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+            <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ========== MAIN CONTENT AREA ========== -->
+    <div class="flex-1 md:pl-64 flex flex-col min-h-screen w-full min-w-0">
+
+      <!-- Mobile & Desktop Top Header -->
+      <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 safe-top">
+        <div class="px-4 md:px-8 h-14 md:h-16 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="md:hidden w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="credit-card" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <h2 id="header-title" class="font-bold text-base md:text-lg tracking-tight truncate">Overview</h2>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <!-- Connection Status Badge -->
+            <button id="header-mode-btn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 min-h-[32px]">
+              <span id="header-mode-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span id="header-mode-text">Live</span>
+            </button>
+
+            <!-- Refresh Button -->
+            <button id="header-refresh-btn" class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition" title="Refresh Data">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Mobile Theme Toggle -->
+            <button id="mobile-theme-btn" class="md:hidden w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 transition" title="Toggle Theme">
+              <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+              <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Views Container -->
+      <main class="flex-1 px-4 md:px-8 pt-4 md:pt-6 main-bottom-pad max-w-6xl w-full mx-auto">
+
+        <!-- ==================== VIEW 1: OVERVIEW ==================== -->
+        <section id="view-overview" class="space-y-5">
+          <!-- KPI Grid (2 columns on mobile, 4 on desktop) -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Due</span>
+                <div class="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                  <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                </div>
+              </div>
+              <div id="kpi-total-due" class="text-xl md:text-2xl font-extrabold tabular-nums">₹0</div>
+              <p id="kpi-due-sub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Unpaid balance</p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pending</span>
+                <div class="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                </div>
+              </div>
+              <div id="kpi-pending-count" class="text-xl md:text-2xl font-extrabold tabular-nums">0</div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Open bills</p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Paid till date</span>
+                <div class="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                </div>
+              </div>
+              <div id="kpi-paid-total" class="text-xl md:text-2xl font-extrabold tabular-nums">₹0</div>
+              <p id="kpi-paid-sub" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">Cleared bills</p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Next Due</span>
+                <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                </div>
+              </div>
+              <div id="kpi-next-due" class="text-lg md:text-xl font-extrabold truncate">—</div>
+              <p id="kpi-next-due-card" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">All caught up</p>
+            </div>
+          </div>
+
+          <!-- Upcoming Due List -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm md:text-base">Upcoming & Overdue Bills</h3>
+                <p id="overview-upcoming-sub" class="text-[11px] text-slate-500 dark:text-slate-400">All open & overdue bills for this month</p>
+              </div>
+              <button data-nav-link="bills" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline px-2 py-1 min-h-[36px] flex items-center">
+                View All →
+              </button>
+            </div>
+            <div id="overview-upcoming-list" class="divide-y divide-slate-100 dark:divide-slate-800">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Account Session Card on Overview -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+              <h3 class="font-bold text-sm">Account Session</h3>
+              <p id="overview-session-text" class="text-xs text-slate-500 dark:text-slate-400 truncate">Not signed in</p>
+            </div>
+            <button id="overview-logout-btn" class="min-h-[40px] px-4 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center justify-center gap-2 shrink-0 transition hover:bg-rose-100 dark:hover:bg-rose-950/50">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              <span>Logout</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 2: BILLS ==================== -->
+        <section id="view-bills" class="hidden space-y-4">
+          <!-- Search + Filter Chips -->
+          <div class="space-y-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+              <input id="bills-search" type="search" placeholder="Search card name, code, month..."
+                class="w-full min-h-[44px] pl-10 pr-4 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition shadow-sm" />
+            </div>
+
+            <!-- Horizontally Scrollable Filter Chips -->
+            <div id="filter-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              <button data-filter="All" class="chip-btn shrink-0 min-h-[38px] px-4 rounded-full text-xs font-semibold border transition">All</button>
+              <button data-filter="Bill Generated" class="chip-btn shrink-0 min-h-[38px] px-4 rounded-full text-xs font-semibold border transition">Pending</button>
+              <button data-filter="Overdue" class="chip-btn shrink-0 min-h-[38px] px-4 rounded-full text-xs font-semibold border transition">Overdue</button>
+              <button data-filter="Paid" class="chip-btn shrink-0 min-h-[38px] px-4 rounded-full text-xs font-semibold border transition">Paid</button>
+              <button data-filter="Partial" class="chip-btn shrink-0 min-h-[38px] px-4 rounded-full text-xs font-semibold border transition">Partial</button>
+            </div>
+          </div>
+
+          <!-- Count label -->
+          <div class="flex items-center justify-between px-0.5">
+            <p id="bills-count-label" class="text-xs font-medium text-slate-500 dark:text-slate-400">Showing 0 bills</p>
+            <button id="bills-sort-btn" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1 min-h-[32px]">
+              <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>
+              <span id="bills-sort-label">Due Date ↑</span>
+            </button>
+          </div>
+
+          <!-- MOBILE CARD LIST (< 768px) -->
+          <div id="bills-mobile-list" class="md:hidden space-y-3"></div>
+
+          <!-- DESKTOP TABLE (>= 768px) -->
+          <div class="hidden md:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr class="bg-slate-50/80 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                    <th class="px-4 py-3 font-semibold">Card</th>
+                    <th class="px-4 py-3 font-semibold">Month</th>
+                    <th class="px-4 py-3 font-semibold text-right">Total Amt</th>
+                    <th class="px-4 py-3 font-semibold text-right">Min Amt</th>
+                    <th class="px-4 py-3 font-semibold">Due Date</th>
+                    <th class="px-4 py-3 font-semibold">Status</th>
+                    <th class="px-4 py-3 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="bills-desktop-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div id="bills-empty" class="hidden py-12 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
+              <i data-lucide="inbox" class="w-6 h-6"></i>
+            </div>
+            <p class="text-sm font-semibold">No bills found yet</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Tap + to add your first credit card bill.</p>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: ANALYTICS ==================== -->
+        <section id="view-analytics" class="hidden space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-base md:text-lg">Spend Analytics</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Monthly and card-by-card spending summary</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div id="analytics-loading" class="hidden items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+                <span>Loading...</span>
+              </div>
+              <select id="analytics-year" class="min-h-[40px] px-3 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="2026" selected>2026</option>
+                <option value="2025">2025</option>
+                <option value="2024">2024</option>
+                <option value="2023">2023</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Yearly Summary Strip -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Total Spend (<span id="analytics-year-label">2026</span>)
+              </div>
+              <div id="analytics-total-spend-skeleton" class="hidden h-7 w-28 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse mt-1.5"></div>
+              <div id="analytics-total-spend" class="text-xl md:text-2xl font-extrabold tabular-nums mt-1">₹0</div>
+              <div id="analytics-card-count-skeleton" class="hidden h-3 w-20 rounded bg-slate-200 dark:bg-slate-800 animate-pulse mt-1.5"></div>
+              <p id="analytics-card-count" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Across 0 cards</p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Top Card</div>
+              <div id="analytics-top-card-skeleton" class="hidden h-6 w-32 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse mt-1.5"></div>
+              <div id="analytics-top-card" class="text-lg md:text-xl font-extrabold truncate mt-1">—</div>
+              <div id="analytics-top-card-amt-skeleton" class="hidden h-3 w-24 rounded bg-slate-200 dark:bg-slate-800 animate-pulse mt-1.5"></div>
+              <p id="analytics-top-card-amt" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">₹0</p>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Monthly Avg</div>
+              <div id="analytics-monthly-avg-skeleton" class="hidden h-7 w-24 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse mt-1.5"></div>
+              <div id="analytics-monthly-avg" class="text-xl md:text-2xl font-extrabold tabular-nums mt-1">₹0</div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Based on yearly spend</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-6">
+            <!-- Monthly Bar Chart -->
+            <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm">
+              <h4 class="font-bold text-sm mb-3">Monthly Spend Trend (₹)</h4>
+              <div id="monthly-chart-skeleton" class="hidden h-64 md:h-72 w-full rounded-xl bg-slate-100 dark:bg-slate-800/80 animate-pulse p-4 flex items-end gap-2">
+                <div class="flex-1 h-1/3 rounded-t bg-slate-200 dark:bg-slate-700"></div>
+                <div class="flex-1 h-2/3 rounded-t bg-slate-200 dark:bg-slate-700"></div>
+                <div class="flex-1 h-1/2 rounded-t bg-slate-200 dark:bg-slate-700"></div>
+                <div class="flex-1 h-4/5 rounded-t bg-slate-200 dark:bg-slate-700"></div>
+                <div class="flex-1 h-3/5 rounded-t bg-slate-200 dark:bg-slate-700"></div>
+                <div class="flex-1 h-3/4 rounded-t bg-slate-200 dark:bg-slate-700"></div>
+              </div>
+              <div id="monthly-chart-wrap" class="relative h-64 md:h-72 w-full">
+                <canvas id="monthly-chart"></canvas>
+              </div>
+            </div>
+
+            <!-- Card-wise Doughnut Chart -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm flex flex-col">
+              <h4 class="font-bold text-sm mb-3">Card-wise Spend Split</h4>
+              <div id="cardly-chart-skeleton" class="hidden h-64 md:h-72 w-full flex items-center justify-center">
+                <div class="w-40 h-40 rounded-full border-[18px] border-slate-200 dark:border-slate-800 animate-pulse"></div>
+              </div>
+              <div id="cardly-chart-wrap" class="relative h-64 md:h-72 w-full flex items-center justify-center">
+                <canvas id="cardly-chart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Per-Card Spend Breakdown List -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+            <div class="px-4 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h4 class="font-bold text-sm md:text-base">Amount per Card</h4>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Sorted highest to lowest spend for the selected year</p>
+              </div>
+            </div>
+            <div id="analytics-card-breakdown-skeleton" class="hidden divide-y divide-slate-100 dark:divide-slate-800">
+              <div class="px-4 py-4 space-y-2 animate-pulse">
+                <div class="flex justify-between"><div class="h-4 w-36 rounded bg-slate-200 dark:bg-slate-800"></div><div class="h-4 w-16 rounded bg-slate-200 dark:bg-slate-800"></div></div>
+                <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800"></div>
+              </div>
+            </div>
+            <div id="analytics-card-breakdown" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 4: SETTINGS ==================== -->
+        <section id="view-settings" class="hidden space-y-4 max-w-2xl">
+          <!-- Backend Health Check Card -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-sm md:text-base">Connection Check</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Check if your account service is reachable.</p>
+            </div>
+            <button id="settings-test-health" class="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold flex items-center justify-center gap-2 shrink-0 transition">
+              <span id="settings-health-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+              <span id="settings-health-text">Check Status</span>
+            </button>
+          </div>
+
+          <!-- Auth / Session Card -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm md:text-base">Account Session</h3>
+                <p id="settings-session-text" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Not signed in</p>
+              </div>
+              <span id="settings-auth-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Signed Out</span>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button id="settings-logout-btn" class="w-full min-h-[44px] px-4 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 text-sm font-semibold flex items-center justify-center gap-2 transition">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>Logout</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Theme Card -->
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 md:p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-sm md:text-base">Appearance</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Switch between light and dark theme</p>
+              </div>
+              <button id="settings-theme-btn" class="min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-semibold flex items-center gap-2 transition">
+                <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                <span class="dark:hidden">Dark Mode</span>
+                <span class="hidden dark:inline">Light Mode</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- ========== MOBILE FLOATING ACTION BUTTON (FAB) ========== -->
+    <button id="mobile-fab" aria-label="Add Bill"
+      class="md:hidden fixed right-4 z-30 w-14 h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl shadow-indigo-600/35 flex items-center justify-center transition active:scale-95"
+      style="bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));">
+      <i data-lucide="plus" class="w-6 h-6"></i>
+    </button>
+
+    <!-- ========== MOBILE BOTTOM TAB BAR (< 768px) ========== -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 safe-bottom">
+      <div class="grid grid-cols-4 h-16">
+        <button data-nav="overview" class="nav-btn flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-semibold transition">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span>Overview</span>
+        </button>
+        <button data-nav="bills" class="nav-btn flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-semibold transition">
+          <i data-lucide="receipt" class="w-5 h-5"></i>
+          <span>Bills</span>
+        </button>
+        <button data-nav="analytics" class="nav-btn flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-semibold transition">
+          <i data-lucide="pie-chart" class="w-5 h-5"></i>
+          <span>Analytics</span>
+        </button>
+        <button data-nav="settings" class="nav-btn flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-semibold transition">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+          <span>Settings</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== BOTTOM-SHEET MODAL: ADD / EDIT BILL ==================== -->
+  <div id="bill-modal" class="fixed inset-0 z-50 hidden items-end md:items-center justify-center bg-slate-900/60 backdrop-blur-sm">
+    <div class="sheet-animate w-full md:max-w-lg bg-white dark:bg-slate-900 rounded-t-3xl md:rounded-2xl border-t md:border border-slate-200 dark:border-slate-800 shadow-2xl max-h-[92vh] flex flex-col safe-bottom">
+      <div class="md:hidden pt-3 pb-1 flex justify-center">
+        <div class="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+      </div>
+
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+        <h3 id="bill-modal-title" class="text-base font-bold">Add Credit Card Bill</h3>
+        <button id="close-bill-modal" type="button" class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="bill-form" class="p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Card</label>
+            <select id="bill-code" required class="w-full min-h-[44px] px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Month (MMYYYY)</label>
+            <input id="bill-month" type="text" inputmode="numeric" required pattern="[0-9]{6}" placeholder="122026"
+              class="w-full min-h-[44px] px-3 text-sm font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Total Amt (₹)</label>
+            <input id="bill-total" type="number" inputmode="numeric" required min="0" step="1" placeholder="15000"
+              class="w-full min-h-[44px] px-3 text-sm tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Min Amt (₹)</label>
+            <input id="bill-min" type="number" inputmode="numeric" required min="0" step="1" placeholder="1000"
+              class="w-full min-h-[44px] px-3 text-sm tabular-nums rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Statement Date</label>
+            <input id="bill-stmt-date" type="date" required
+              class="w-full min-h-[44px] px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Due Date</label>
+            <input id="bill-due-date" type="date" required
+              class="w-full min-h-[44px] px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Status</label>
+            <select id="bill-status" class="w-full min-h-[44px] px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Bill Generated">Bill Generated</option>
+              <option value="Paid">Paid</option>
+              <option value="Overdue">Overdue</option>
+              <option value="Partial">Partial</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Pay Date</label>
+            <input id="bill-pay-date" type="date"
+              class="w-full min-h-[44px] px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Remarks</label>
+          <input id="bill-remarks" type="text" placeholder="Optional notes..."
+            class="w-full min-h-[44px] px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="pt-2 flex gap-2.5">
+          <button type="button" id="cancel-bill-btn" class="flex-1 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="flex-[2] min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 transition active:scale-[0.98]">Save Bill</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM-SHEET / FULLSCREEN: LIVE LOGIN ==================== -->
+  <div id="login-modal" class="fixed inset-0 z-50 hidden items-end md:items-center justify-center bg-slate-900/80 backdrop-blur-md">
+    <div class="sheet-animate w-full md:max-w-md bg-white dark:bg-slate-900 rounded-t-3xl md:rounded-2xl border-t md:border border-slate-200 dark:border-slate-800 shadow-2xl safe-bottom">
+      <div class="md:hidden pt-3 pb-1 flex justify-center">
+        <div class="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-slate-700"></div>
+      </div>
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+            <i data-lucide="credit-card" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold leading-tight">Sign In to Udhaarify</h3>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Access your cards and bills</p>
+          </div>
+        </div>
+        <button id="close-login-modal" type="button" class="hidden w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 items-center justify-center text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="login-form" class="p-5 space-y-4">
+        <div id="login-error" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-medium text-rose-700 dark:text-rose-300"></div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Username</label>
+          <input id="login-username" type="text" required placeholder="e.g. john"
+            class="w-full min-h-[44px] px-3.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Password</label>
+          <input id="login-password" type="password" required placeholder="••••••••"
+            class="w-full min-h-[44px] px-3.5 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button type="submit" id="login-submit-btn" class="w-full min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Sign In</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== SCRIPT ==================== -->
+  <script>
+    const INJECTED_API_URL = '__API_BASE_URL__';
+    const initialApiUrl =
+      (!INJECTED_API_URL.startsWith('__') ? INJECTED_API_URL : '') ||
+      localStorage.getItem('cc_api_url') ||
+      '';
+
+    const state = {
+      activeView: 'overview',
+      apiBaseUrl: initialApiUrl,
+      token: localStorage.getItem('cc_token') || null,
+      username: localStorage.getItem('cc_username') || '',
+      filterStatus: 'All',
+      sortBy: 'month',
+      sortAsc: false,
+      cardNames: {},
+      statements: [],
+      monthlyTotals: [],
+      cardlyTotals: [],
+      analyticsCache: {},
+      charts: { monthly: null, cardly: null }
+    };
+
+    const formatINR = (num) => '₹' + (Number(num) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+
+    const formatMonthYear = (mmYYYY) => {
+      if (!mmYYYY || mmYYYY.length !== 6) return mmYYYY || '—';
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const m = parseInt(mmYYYY.slice(0, 2), 10) - 1;
+      return months[m] ? `${months[m]} ${mmYYYY.slice(2)}` : mmYYYY;
+    };
+
+    const formatDisplayDate = (dateStr) => {
+      if (!dateStr) return '—';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      const [year, month, day] = parts;
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const m = parseInt(month, 10) - 1;
+      return months[m] ? `${months[m]} ${parseInt(day, 10)}, ${year}` : dateStr;
+    };
+
+    const todayISO = () => new Date().toISOString().split('T')[0];
+
+    async function hashPassword(password) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(password);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    const getDueHighlight = (dueDateStr, status) => {
+      if (!dueDateStr || (status || '').toLowerCase() === 'paid') return { text: dueDateStr || '—', cls: 'text-slate-600 dark:text-slate-400' };
+      const now = new Date(); now.setHours(0, 0, 0, 0);
+      const due = new Date(dueDateStr); due.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((due - now) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0 || status === 'Overdue') return { text: `${dueDateStr} (Overdue)`, cls: 'text-rose-600 dark:text-rose-400 font-semibold' };
+      if (diffDays <= 5) return { text: `${dueDateStr} (In ${diffDays}d)`, cls: 'text-amber-600 dark:text-amber-400 font-semibold' };
+      return { text: dueDateStr, cls: 'text-slate-600 dark:text-slate-400' };
+    };
+
+    const getStatusBadgeClass = (status) => {
+      const s = (status || '').toLowerCase();
+      if (s === 'paid') return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
+      if (s === 'overdue') return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800';
+      if (s === 'partial') return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800';
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800';
+    };
+
+    const showToast = (msg, type = 'info') => {
+      const container = document.getElementById('toast-container');
+      const cls = {
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500',
+        warning: 'bg-amber-500 text-white border-amber-400',
+        info: 'bg-slate-800 dark:bg-slate-700 text-white border-slate-600'
+      }[type] || 'bg-slate-800 text-white';
+
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium ${cls}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 3000);
+    };
+
+    const initTheme = () => {
+      const saved = localStorage.getItem('cc_theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.classList.toggle('dark', saved === 'dark' || (!saved && prefersDark));
+    };
+
+    const toggleTheme = () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('cc_theme', isDark ? 'dark' : 'light');
+      if (state.activeView === 'analytics') renderCharts();
+    };
+
+    const showLoginScreen = (allowClose = false, errorMsg = '') => {
+      const closeBtn = document.getElementById('close-login-modal');
+      closeBtn.classList.toggle('hidden', !allowClose);
+      closeBtn.classList.toggle('flex', allowClose);
+
+      const errEl = document.getElementById('login-error');
+      if (errorMsg) {
+        errEl.textContent = errorMsg;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.classList.add('hidden');
+      }
+
+      document.getElementById('login-modal').classList.remove('hidden');
+      document.getElementById('login-modal').classList.add('flex');
+    };
+
+    const apiFetch = async (endpoint, options = {}) => {
+      if (!state.apiBaseUrl) {
+        showLoginScreen(false, 'Service address is not set. Please sign in or update your setup.');
+        throw new Error('Service address missing');
+      }
+      const url = `${state.apiBaseUrl.replace(/\/+$/, '')}${endpoint}`;
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (state.token && options.auth !== false) headers['Authorization'] = `Bearer ${state.token}`;
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401 && options.auth !== false) {
+        state.token = null;
+        localStorage.removeItem('cc_token');
+        showLoginScreen(false, 'Your session expired. Please sign in again.');
+        throw new Error('Session expired');
+      }
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const txt = await res.text();
+      return txt ? JSON.parse(txt) : null;
+    };
+
+    const testHealth = async () => {
+      const dot = document.getElementById('settings-health-dot');
+      const txt = document.getElementById('settings-health-text');
+      if (!state.apiBaseUrl) {
+        showToast('Service address is not set yet.', 'warning');
+        return;
+      }
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+      txt.textContent = 'Checking...';
+      try {
+        const res = await fetch(`${state.apiBaseUrl.replace(/\/+$/, '')}/health`);
+        if (res.ok) {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+          txt.textContent = 'Online ✓';
+          showToast('Service is online!', 'success');
+        } else {
+          throw new Error('Unavailable');
+        }
+      } catch {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        txt.textContent = 'Offline';
+        showToast('Could not reach the service. Please try again later.', 'error');
+      }
+    };
+
+    const loadData = async () => {
+      updateChrome();
+      if (!state.apiBaseUrl || !state.token) {
+        renderAll();
+        showLoginScreen(false);
+        return;
+      }
+      try {
+        const [cards, statements] = await Promise.all([
+          apiFetch('/cardNames'),
+          apiFetch('/get')
+        ]);
+        state.cardNames = cards && typeof cards === 'object' ? cards : {};
+        state.statements = Array.isArray(statements) ? statements : [];
+        renderAll();
+      } catch (err) {
+        showToast(`Could not load bills: ${err.message}`, 'error');
+        renderAll();
+      }
+    };
+
+    const setAnalyticsLoading = (isLoading) => {
+      const pairs = [
+        ['analytics-total-spend', 'analytics-total-spend-skeleton'],
+        ['analytics-card-count', 'analytics-card-count-skeleton'],
+        ['analytics-top-card', 'analytics-top-card-skeleton'],
+        ['analytics-top-card-amt', 'analytics-top-card-amt-skeleton'],
+        ['analytics-monthly-avg', 'analytics-monthly-avg-skeleton'],
+        ['monthly-chart-wrap', 'monthly-chart-skeleton'],
+        ['cardly-chart-wrap', 'cardly-chart-skeleton'],
+        ['analytics-card-breakdown', 'analytics-card-breakdown-skeleton']
+      ];
+      pairs.forEach(([contentId, skeletonId]) => {
+        const contentEl = document.getElementById(contentId);
+        const skeletonEl = document.getElementById(skeletonId);
+        if (contentEl) contentEl.classList.toggle('hidden', isLoading);
+        if (skeletonEl) skeletonEl.classList.toggle('hidden', !isLoading);
+      });
+    };
+
+    const loadAnalyticsData = async (year, forceRefresh = false) => {
+      if (!state.apiBaseUrl || !state.token) return;
+      const selectEl = document.getElementById('analytics-year');
+      const loadingEl = document.getElementById('analytics-loading');
+
+      const currentYear = String(new Date().getFullYear());
+      const isCurrentYear = String(year) === currentYear;
+      const cached = state.analyticsCache[year];
+      const CACHE_TTL_MS = 5 * 60 * 1000;
+
+      if (isCurrentYear && !forceRefresh && cached && (Date.now() - cached.fetchedAt) < CACHE_TTL_MS) {
+        state.monthlyTotals = cached.monthly;
+        state.cardlyTotals = cached.cardly;
+        setAnalyticsLoading(false);
+        if (state.activeView === 'analytics') renderCharts();
+        return;
+      }
+
+      if (selectEl) {
+        selectEl.disabled = true;
+        selectEl.classList.add('opacity-60', 'cursor-not-allowed');
+      }
+      if (loadingEl) {
+        loadingEl.classList.remove('hidden');
+        loadingEl.classList.add('flex');
+        lucide.createIcons();
+      }
+      setAnalyticsLoading(true);
+      state.monthlyTotals = [];
+      state.cardlyTotals = [];
+
+      try {
+        const [monthly, cardly] = await Promise.all([
+          apiFetch(`/monthlyTotal/${year}`),
+          apiFetch(`/cardlyTotal/${year}`)
+        ]);
+        state.monthlyTotals = Array.isArray(monthly) ? monthly : [];
+        state.cardlyTotals = Array.isArray(cardly) ? cardly : [];
+
+        if (isCurrentYear) {
+          state.analyticsCache[year] = {
+            monthly: state.monthlyTotals,
+            cardly: state.cardlyTotals,
+            fetchedAt: Date.now()
+          };
+        }
+        if (state.activeView === 'analytics') renderCharts();
+      } catch (err) {
+        showToast(`Could not load analytics for ${year}: ${err.message}`, 'error');
+      } finally {
+        setAnalyticsLoading(false);
+        if (selectEl) {
+          selectEl.disabled = false;
+          selectEl.classList.remove('opacity-60', 'cursor-not-allowed');
+        }
+        if (loadingEl) {
+          loadingEl.classList.add('hidden');
+          loadingEl.classList.remove('flex');
+        }
+      }
+    };
+
+    const switchView = (view) => {
+      state.activeView = view;
+      const titles = { overview: 'Overview', bills: 'Bills', analytics: 'Analytics', settings: 'Settings' };
+      document.getElementById('header-title').textContent = titles[view] || 'Udhaarify';
+
+      ['overview', 'bills', 'analytics', 'settings'].forEach(v => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === view;
+        if (btn.closest('aside')) {
+          btn.className = active
+            ? 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 transition'
+            : 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition';
+        } else {
+          btn.className = active
+            ? 'nav-btn flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 transition'
+            : 'nav-btn flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-medium text-slate-500 dark:text-slate-400 transition';
+        }
+      });
+
+      if (view === 'analytics') {
+        const yearSelect = document.getElementById('analytics-year');
+        const currentYear = String(new Date().getFullYear());
+        if (yearSelect) {
+          if (!Array.from(yearSelect.options).some(opt => opt.value === currentYear)) {
+            yearSelect.prepend(new Option(currentYear, currentYear));
+          }
+          yearSelect.value = currentYear;
+        }
+        if (state.token && state.apiBaseUrl) {
+          loadAnalyticsData(yearSelect ? yearSelect.value : currentYear);
+        } else {
+          renderCharts();
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    };
+
+    const updateChrome = () => {
+      const hBtn = document.getElementById('header-mode-btn');
+      const hDot = document.getElementById('header-mode-dot');
+      const hText = document.getElementById('header-mode-text');
+
+      if (state.token && state.apiBaseUrl) {
+        hBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 min-h-[32px]';
+        hDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        hText.textContent = 'Live';
+      } else {
+        hBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 min-h-[32px]';
+        hDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        hText.textContent = 'Offline';
+      }
+
+      const sessionLabel = state.token ? `Signed in as ${state.username}` : 'Not signed in';
+      document.getElementById('settings-session-text').textContent = sessionLabel;
+      const overviewSessionEl = document.getElementById('overview-session-text');
+      if (overviewSessionEl) overviewSessionEl.textContent = sessionLabel;
+      document.getElementById('settings-auth-badge').textContent = state.token ? 'Active' : 'Signed Out';
+    };
+
+    const renderAll = () => {
+      populateCardSelect();
+      renderOverview();
+      renderBills();
+      if (state.activeView === 'analytics') renderCharts();
+      lucide.createIcons();
+    };
+
+    const populateCardSelect = () => {
+      const sel = document.getElementById('bill-code');
+      sel.innerHTML = '';
+      Object.entries(state.cardNames).forEach(([code, name]) => {
+        sel.add(new Option(`${name} (${code})`, code));
+      });
+    };
+
+    const renderOverview = () => {
+      let dueTotal = 0, pendingCount = 0, paidTotal = 0, paidCount = 0;
+      const openBills = [];
+
+      state.statements.forEach(s => {
+        const amt = Number(s.totalAmt) || 0;
+        if ((s.currentStatus || '').toLowerCase() === 'paid') {
+          paidTotal += amt; paidCount++;
+        } else {
+          dueTotal += amt; pendingCount++;
+          openBills.push(s);
+        }
+      });
+
+      openBills.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
+
+      document.getElementById('kpi-total-due').textContent = formatINR(dueTotal);
+      document.getElementById('kpi-due-sub').textContent = `${pendingCount} unpaid bill${pendingCount === 1 ? '' : 's'}`;
+      document.getElementById('kpi-pending-count').textContent = pendingCount;
+      document.getElementById('kpi-paid-total').textContent = formatINR(paidTotal);
+      document.getElementById('kpi-paid-sub').textContent = `${paidCount} cleared`;
+
+      if (openBills.length) {
+        document.getElementById('kpi-next-due').textContent = formatDisplayDate(openBills[0].dueDate);
+        document.getElementById('kpi-next-due-card').textContent = openBills[0].name || openBills[0].key?.code;
+      } else {
+        document.getElementById('kpi-next-due').textContent = 'None';
+        document.getElementById('kpi-next-due-card').textContent = 'All caught up!';
+      }
+
+      const listEl = document.getElementById('overview-upcoming-list');
+      const now = new Date(); now.setHours(0, 0, 0, 0);
+      const currentMonthYear = `${String(now.getMonth() + 1).padStart(2, '0')}${now.getFullYear()}`;
+      const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+      const currentMonthAndOverdue = openBills.filter(s => {
+        const isCurrentMonth = s.key?.stmtMonthYear === currentMonthYear || (s.dueDate && s.dueDate.startsWith(currentMonthPrefix));
+        const isOverdueStatus = (s.currentStatus || '').toLowerCase() === 'overdue';
+        let isPastDue = false;
+        if (s.dueDate) {
+          const due = new Date(s.dueDate); due.setHours(0, 0, 0, 0);
+          isPastDue = due < now;
+        }
+        return isCurrentMonth || isOverdueStatus || isPastDue;
+      });
+
+      const subEl = document.getElementById('overview-upcoming-sub');
+      if (subEl) {
+        subEl.textContent = currentMonthAndOverdue.length
+          ? `${currentMonthAndOverdue.length} bill${currentMonthAndOverdue.length === 1 ? '' : 's'} due this month or overdue`
+          : 'No open or overdue bills for this month';
+      }
+
+      if (!currentMonthAndOverdue.length) {
+        listEl.innerHTML = `<div class="p-6 text-center text-sm text-slate-500">No upcoming or overdue bills for this month.</div>`;
+        return;
+      }
+      listEl.innerHTML = currentMonthAndOverdue.map(s => {
+        const code = s.key?.code || '';
+        const month = s.key?.stmtMonthYear || '';
+        const dueInfo = getDueHighlight(s.dueDate, s.currentStatus);
+        return `
+          <div class="px-4 py-3.5 flex items-center justify-between gap-3 active:bg-slate-50 dark:active:bg-slate-800/50 cursor-pointer" onclick="openEditBill('${code}__${month}')">
+            <div class="min-w-0">
+              <div class="font-semibold text-sm truncate">${s.name || state.cardNames[code] || code}</div>
+              <div class="text-xs ${dueInfo.cls} truncate">Due ${dueInfo.text}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-bold text-sm tabular-nums">${formatINR(s.totalAmt)}</div>
+              <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getStatusBadgeClass(s.currentStatus)}">${s.currentStatus}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    const renderBills = () => {
+      const q = document.getElementById('bills-search').value.trim().toLowerCase();
+      document.querySelectorAll('.chip-btn').forEach(btn => {
+        const active = btn.dataset.filter === state.filterStatus;
+        btn.className = active
+          ? 'chip-btn shrink-0 min-h-[38px] px-4 rounded-full text-xs font-semibold bg-indigo-600 text-white border border-indigo-600 shadow-sm transition'
+          : 'chip-btn shrink-0 min-h-[38px] px-4 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition';
+      });
+
+      const rows = state.statements.filter(s => {
+        const code = s.key?.code || '';
+        const month = s.key?.stmtMonthYear || '';
+        const name = s.name || state.cardNames[code] || code;
+        const matchQ = !q || name.toLowerCase().includes(q) || code.toLowerCase().includes(q) || month.includes(q);
+        const matchF = state.filterStatus === 'All' || s.currentStatus === state.filterStatus;
+        return matchQ && matchF;
+      });
+
+      const toMonthSortKey = (mmYYYY) => (!mmYYYY || mmYYYY.length !== 6) ? '' : `${mmYYYY.slice(2)}${mmYYYY.slice(0, 2)}`;
+
+      rows.sort((a, b) => {
+        if (state.sortBy === 'month') {
+          const ma = toMonthSortKey(a.key?.stmtMonthYear);
+          const mb = toMonthSortKey(b.key?.stmtMonthYear);
+          const cmp = state.sortAsc ? ma.localeCompare(mb) : mb.localeCompare(ma);
+          if (cmp !== 0) return cmp;
+          return (a.dueDate || '').localeCompare(b.dueDate || '');
+        }
+        const da = a.dueDate || '';
+        const db = b.dueDate || '';
+        return state.sortAsc ? da.localeCompare(db) : db.localeCompare(da);
+      });
+
+      document.getElementById('bills-count-label').textContent = `Showing ${rows.length} bill${rows.length === 1 ? '' : 's'}`;
+      document.getElementById('bills-sort-label').textContent = state.sortBy === 'month'
+        ? (state.sortAsc ? 'Month ↑' : 'Month ↓')
+        : (state.sortAsc ? 'Due Date ↑' : 'Due Date ↓');
+
+      const mobileList = document.getElementById('bills-mobile-list');
+      const desktopTbody = document.getElementById('bills-desktop-tbody');
+      const emptyEl = document.getElementById('bills-empty');
+
+      if (!rows.length) {
+        mobileList.innerHTML = '';
+        desktopTbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      mobileList.innerHTML = rows.map(s => {
+        const code = s.key?.code || '';
+        const month = s.key?.stmtMonthYear || '';
+        const id = `${code}__${month}`;
+        const isPaid = (s.currentStatus || '').toLowerCase() === 'paid';
+        const dueInfo = getDueHighlight(s.dueDate, s.currentStatus);
+        return `
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-sm truncate">${s.name || state.cardNames[code] || code}</div>
+                <div class="text-[11px] font-mono text-slate-500">${code} · ${formatMonthYear(month)}</div>
+              </div>
+              <span class="shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${getStatusBadgeClass(s.currentStatus)}">${s.currentStatus}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <div class="text-slate-500 dark:text-slate-400">Total Amt</div>
+                <div class="font-bold text-base tabular-nums">${formatINR(s.totalAmt)}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-slate-500 dark:text-slate-400">Min Amt</div>
+                <div class="font-semibold text-sm tabular-nums">${formatINR(s.minAmt)}</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 gap-2">
+              <span class="text-xs ${dueInfo.cls} truncate">Due ${dueInfo.text}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${!isPaid ? `<button onclick="markPaid('${id}')" class="min-h-[36px] px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">Mark Paid</button>` : ''}
+                <button onclick="openEditBill('${id}')" class="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">Edit</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      desktopTbody.innerHTML = rows.map(s => {
+        const code = s.key?.code || '';
+        const month = s.key?.stmtMonthYear || '';
+        const id = `${code}__${month}`;
+        const isPaid = (s.currentStatus || '').toLowerCase() === 'paid';
+        const dueInfo = getDueHighlight(s.dueDate, s.currentStatus);
+        return `
+          <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <td class="px-4 py-3.5">
+              <div class="font-semibold">${s.name || state.cardNames[code] || code}</div>
+              <div class="text-[11px] font-mono text-slate-500">${code}</div>
+            </td>
+            <td class="px-4 py-3.5 whitespace-nowrap">${formatMonthYear(month)}</td>
+            <td class="px-4 py-3.5 text-right font-bold tabular-nums">${formatINR(s.totalAmt)}</td>
+            <td class="px-4 py-3.5 text-right tabular-nums text-slate-600 dark:text-slate-400">${formatINR(s.minAmt)}</td>
+            <td class="px-4 py-3.5 whitespace-nowrap text-xs ${dueInfo.cls}">${dueInfo.text}</td>
+            <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getStatusBadgeClass(s.currentStatus)}">${s.currentStatus}</span></td>
+            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+              <div class="inline-flex gap-1.5">
+                ${!isPaid ? `<button onclick="markPaid('${id}')" class="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">Mark Paid</button>` : ''}
+                <button onclick="openEditBill('${id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">Edit</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    };
+
+    const renderCharts = () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(51,65,85,0.5)' : 'rgba(226,232,240,0.9)';
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+      const selectedYear = document.getElementById('analytics-year').value;
+      const palette = ['#4f46e5', '#06b6d4', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6', '#ec4899'];
+
+      const cardRows = state.cardlyTotals
+        .map(d => ({
+          name: d.name || state.cardNames[d.code] || d.code || 'Card',
+          code: d.code || '',
+          total: Number(d.total ?? d.amount ?? 0)
+        }))
+        .sort((a, b) => b.total - a.total);
+
+      const cardlySum = cardRows.reduce((sum, r) => sum + r.total, 0);
+      const monthlySum = state.monthlyTotals.reduce((sum, d) => sum + Number(d.total ?? d.amount ?? 0), 0);
+      const yearlyTotal = cardlySum || monthlySum;
+
+      document.getElementById('analytics-year-label').textContent = selectedYear;
+      document.getElementById('analytics-total-spend').textContent = formatINR(yearlyTotal);
+      document.getElementById('analytics-card-count').textContent = `Across ${cardRows.length} card${cardRows.length === 1 ? '' : 's'}`;
+      document.getElementById('analytics-monthly-avg').textContent = formatINR(yearlyTotal / 12);
+
+      const topCardEl = document.getElementById('analytics-top-card');
+      const topCardAmtEl = document.getElementById('analytics-top-card-amt');
+      if (cardRows.length && cardRows[0].total > 0) {
+        const pct = yearlyTotal ? Math.round((cardRows[0].total / yearlyTotal) * 100) : 0;
+        topCardEl.textContent = cardRows[0].name;
+        topCardAmtEl.textContent = `${formatINR(cardRows[0].total)} (${pct}% of total)`;
+      } else {
+        topCardEl.textContent = '—';
+        topCardAmtEl.textContent = '₹0';
+      }
+
+      const breakdownEl = document.getElementById('analytics-card-breakdown');
+      if (!cardRows.length) {
+        breakdownEl.innerHTML = `<div class="p-6 text-center text-sm text-slate-500">No card spend data for ${selectedYear}.</div>`;
+      } else {
+        breakdownEl.innerHTML = cardRows.map((r, idx) => {
+          const pct = yearlyTotal ? ((r.total / yearlyTotal) * 100).toFixed(1) : '0.0';
+          const color = palette[idx % palette.length];
+          return `
+            <div class="px-4 py-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color}"></span>
+                  <div class="min-w-0">
+                    <div class="font-semibold text-sm truncate">${r.name}</div>
+                    ${r.code ? `<div class="text-[11px] font-mono text-slate-500">${r.code}</div>` : ''}
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-bold text-sm tabular-nums">${formatINR(r.total)}</div>
+                  <div class="text-[11px] text-slate-500 tabular-nums">${pct}%</div>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background-color: ${color}"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (state.charts.monthly) state.charts.monthly.destroy();
+      state.charts.monthly = new Chart(document.getElementById('monthly-chart'), {
+        type: 'bar',
+        data: {
+          labels: state.monthlyTotals.map(d => d.month || d.label || ''),
+          datasets: [{
+            data: state.monthlyTotals.map(d => Number(d.total ?? d.amount ?? 0)),
+            backgroundColor: '#4f46e5',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => formatINR(c.raw) } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 } } },
+            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 }, callback: v => '₹' + (v >= 1000 ? v/1000 + 'k' : v) } }
+          }
+        }
+      });
+
+      if (state.charts.cardly) state.charts.cardly.destroy();
+      state.charts.cardly = new Chart(document.getElementById('cardly-chart'), {
+        type: 'doughnut',
+        data: {
+          labels: state.cardlyTotals.map(d => d.name || d.code || 'Card'),
+          datasets: [{
+            data: state.cardlyTotals.map(d => Number(d.total ?? d.amount ?? 0)),
+            backgroundColor: ['#4f46e5', '#06b6d4', '#10b981', '#f59e0b', '#f43f5e'],
+            borderWidth: 2,
+            borderColor: isDark ? '#0f172a' : '#fff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: { position: 'bottom', labels: { color: textColor, boxWidth: 10, font: { size: 11 } } },
+            tooltip: { callbacks: { label: c => `${c.label}: ${formatINR(c.raw)}` } }
+          }
+        }
+      });
+    };
+
+    const openAddBill = () => {
+      document.getElementById('bill-modal-title').textContent = 'Add Credit Card Bill';
+      document.getElementById('bill-form').reset();
+      const now = new Date();
+      document.getElementById('bill-month').value = `${String(now.getMonth() + 1).padStart(2, '0')}${now.getFullYear()}`;
+      document.getElementById('bill-stmt-date').value = todayISO();
+      const due = new Date(now); due.setDate(due.getDate() + 20);
+      document.getElementById('bill-due-date').value = due.toISOString().split('T')[0];
+      document.getElementById('bill-code').disabled = false;
+      document.getElementById('bill-month').disabled = false;
+      document.getElementById('bill-modal').classList.remove('hidden');
+      document.getElementById('bill-modal').classList.add('flex');
+    };
+
+    window.openEditBill = (id) => {
+      const [code, month] = id.split('__');
+      const s = state.statements.find(x => x.key?.code === code && x.key?.stmtMonthYear === month);
+      if (!s) return;
+      document.getElementById('bill-modal-title').textContent = `Edit ${code} (${formatMonthYear(month)})`;
+      document.getElementById('bill-code').value = code;
+      document.getElementById('bill-code').disabled = true;
+      document.getElementById('bill-month').value = month;
+      document.getElementById('bill-month').disabled = true;
+      document.getElementById('bill-total').value = s.totalAmt ?? 0;
+      document.getElementById('bill-min').value = s.minAmt ?? 0;
+      document.getElementById('bill-stmt-date').value = s.stmtDate || '';
+      document.getElementById('bill-due-date').value = s.dueDate || '';
+      document.getElementById('bill-pay-date').value = s.payDate || '';
+      document.getElementById('bill-status').value = s.currentStatus || 'Bill Generated';
+      document.getElementById('bill-remarks').value = s.remarks || '';
+      document.getElementById('bill-modal').classList.remove('hidden');
+      document.getElementById('bill-modal').classList.add('flex');
+    };
+
+    const closeBillModal = () => {
+      document.getElementById('bill-modal').classList.add('hidden');
+      document.getElementById('bill-modal').classList.remove('flex');
+    };
+
+    const saveBill = async (payload) => {
+      await apiFetch('/create', { method: 'POST', body: JSON.stringify(payload) });
+      state.analyticsCache = {};
+      showToast('Bill saved!', 'success');
+      await loadData();
+    };
+
+    window.markPaid = async (id) => {
+      const [code, month] = id.split('__');
+      const s = state.statements.find(x => x.key?.code === code && x.key?.stmtMonthYear === month);
+      if (!s) return;
+      try {
+        await saveBill({ ...s, currentStatus: 'Paid', payDate: todayISO() });
+      } catch (err) {
+        showToast(`Could not update bill: ${err.message}`, 'error');
+      }
+    };
+
+    const handleLogout = async () => {
+      const currentUsername = state.username;
+      const baseUrl = state.apiBaseUrl;
+
+      state.token = null;
+      state.username = '';
+      state.statements = [];
+      state.cardNames = {};
+      state.monthlyTotals = [];
+      state.cardlyTotals = [];
+      state.analyticsCache = {};
+      localStorage.removeItem('cc_token');
+      localStorage.removeItem('cc_username');
+
+      if (baseUrl && currentUsername) {
+        try {
+          await fetch(`${baseUrl.replace(/\/+$/, '')}/logmeout`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: currentUsername })
+          });
+        } catch (_) {}
+      }
+
+      if (state.charts?.monthly) { state.charts.monthly.destroy(); state.charts.monthly = null; }
+      if (state.charts?.cardly) { state.charts.cardly.destroy(); state.charts.cardly = null; }
+
+      showToast('Logged out', 'info');
+      renderAll();
+      updateChrome();
+      showLoginScreen(false);
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      switchView('overview');
+      loadData();
+
+      document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.nav)));
+      document.querySelectorAll('[data-nav-link]').forEach(b => b.addEventListener('click', () => {
+        if (b.dataset.navLink === 'bills') {
+          state.sortBy = 'month';
+          state.sortAsc = false;
+          renderBills();
+        }
+        switchView(b.dataset.navLink);
+      }));
+      document.getElementById('bills-sort-btn').addEventListener('click', () => {
+        state.sortAsc = !state.sortAsc;
+        renderBills();
+      });
+
+      document.querySelectorAll('.chip-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.filterStatus = btn.dataset.filter;
+          renderBills();
+        });
+      });
+
+      document.getElementById('bills-search').addEventListener('input', renderBills);
+      document.getElementById('analytics-year').addEventListener('change', (e) => loadAnalyticsData(e.target.value));
+
+      document.getElementById('desktop-theme-btn').addEventListener('click', toggleTheme);
+      document.getElementById('mobile-theme-btn').addEventListener('click', toggleTheme);
+      document.getElementById('settings-theme-btn').addEventListener('click', toggleTheme);
+      document.getElementById('header-refresh-btn').addEventListener('click', () => {
+        state.analyticsCache = {};
+        loadData();
+      });
+
+      document.getElementById('close-bill-modal').addEventListener('click', closeBillModal);
+      document.getElementById('cancel-bill-btn').addEventListener('click', closeBillModal);
+      document.getElementById('desktop-add-btn').addEventListener('click', openAddBill);
+      document.getElementById('mobile-fab').addEventListener('click', openAddBill);
+
+      document.getElementById('bill-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = document.getElementById('bill-code').value;
+        const payload = {
+          key: { code, stmtMonthYear: document.getElementById('bill-month').value.trim() },
+          name: state.cardNames[code] || code,
+          totalAmt: Number(document.getElementById('bill-total').value) || 0,
+          minAmt: Number(document.getElementById('bill-min').value) || 0,
+          stmtDate: document.getElementById('bill-stmt-date').value || null,
+          dueDate: document.getElementById('bill-due-date').value || null,
+          payDate: document.getElementById('bill-pay-date').value || null,
+          currentStatus: document.getElementById('bill-status').value,
+          remarks: document.getElementById('bill-remarks').value.trim(),
+          username: state.username
+        };
+        try {
+          await saveBill(payload);
+          closeBillModal();
+        } catch (err) {
+          showToast(`Save failed: ${err.message}`, 'error');
+        }
+      });
+
+      document.getElementById('settings-test-health').addEventListener('click', testHealth);
+
+      document.getElementById('close-login-modal').addEventListener('click', () => {
+        document.getElementById('login-modal').classList.add('hidden');
+        document.getElementById('login-modal').classList.remove('flex');
+      });
+
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+        const errEl = document.getElementById('login-error');
+        const submitBtn = document.getElementById('login-submit-btn');
+        errEl.classList.add('hidden');
+
+        if (!state.apiBaseUrl) {
+          errEl.textContent = 'Service address is not configured.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const originalBtnHtml = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+        submitBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Signing in...</span>`;
+        lucide.createIcons();
+
+        try {
+          const hashedPassword = await hashPassword(password);
+          const data = await apiFetch('/login', {
+            method: 'POST',
+            auth: false,
+            body: JSON.stringify({ username, password: hashedPassword })
+          });
+          if (!data?.token) throw new Error(data?.error || 'Invalid credentials');
+          state.token = data.token;
+          state.username = data.username || username;
+          localStorage.setItem('cc_token', state.token);
+          localStorage.setItem('cc_username', state.username);
+          document.getElementById('login-modal').classList.add('hidden');
+          document.getElementById('login-modal').classList.remove('flex');
+          showToast(`Signed in as ${state.username}`, 'success');
+          switchView('overview');
+          loadData();
+        } catch (err) {
+          errEl.textContent = `Sign in failed: ${err.message}. Please check your username and password.`;
+          errEl.classList.remove('hidden');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+          submitBtn.innerHTML = originalBtnHtml;
+          lucide.createIcons();
+        }
+      });
+
+      document.getElementById('settings-logout-btn').addEventListener('click', handleLogout);
+      document.getElementById('overview-logout-btn').addEventListener('click', handleLogout);
+    });
+  </script>
+</body>
+</html>
