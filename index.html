@@ -787,6 +787,22 @@
       document.getElementById('login-modal').classList.add('flex');
     };
 
+    const handleSessionInvalidated = (message = 'Signed in on another device. Please sign in again.') => {
+      state.token = null;
+      state.username = '';
+      state.statements = [];
+      state.cardNames = {};
+      state.monthlyTotals = [];
+      state.cardlyTotals = [];
+      state.analyticsCache = {};
+      localStorage.removeItem('cc_token');
+      localStorage.removeItem('cc_username');
+      closeBillModal();
+      updateChrome();
+      renderAll();
+      showLoginScreen(false, message);
+    };
+
     const apiFetch = async (endpoint, options = {}) => {
       if (!state.apiBaseUrl) {
         showLoginScreen(false, 'Service address is not set. Please sign in or update your setup.');
@@ -796,15 +812,22 @@
       const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
       if (state.token && options.auth !== false) headers['Authorization'] = `Bearer ${state.token}`;
       const res = await fetch(url, { ...options, headers });
-      if (res.status === 401 && options.auth !== false) {
-        state.token = null;
-        localStorage.removeItem('cc_token');
-        showLoginScreen(false, 'Your session expired. Please sign in again.');
+      const txt = await res.text();
+      let parsed = null;
+      if (txt) {
+        try { parsed = JSON.parse(txt); } catch (_) { parsed = null; }
+      }
+
+      if ((res.status === 401 || res.status === 403) && options.auth !== false) {
+        handleSessionInvalidated(
+          res.status === 403
+            ? 'Session no longer valid (signed in on another device). Please sign in again.'
+            : 'Your session expired. Please sign in again.'
+        );
         throw new Error('Session expired');
       }
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      const txt = await res.text();
-      return txt ? JSON.parse(txt) : null;
+      return parsed;
     };
 
     const testHealth = async () => {
@@ -873,14 +896,20 @@
           apiFetch('/cardNames'),
           apiFetch('/get')
         ]);
+        if (cards === null && statements === null) {
+          handleSessionInvalidated('Session ended or signed in on another device. Please sign in again.');
+          return;
+        }
         state.cardNames = cards && typeof cards === 'object' ? cards : {};
         state.statements = Array.isArray(statements) ? statements : [];
         setOverviewLoading(false);
         renderAll();
       } catch (err) {
         setOverviewLoading(false);
-        showToast(`Could not load bills: ${err.message}`, 'error');
-        renderAll();
+        if (err.message !== 'Session expired') {
+          showToast(`Could not load bills: ${err.message}`, 'error');
+          renderAll();
+        }
       }
     };
 
@@ -951,7 +980,9 @@
         }
         if (state.activeView === 'analytics') renderCharts();
       } catch (err) {
-        showToast(`Could not load analytics for ${year}: ${err.message}`, 'error');
+        if (err.message !== 'Session expired') {
+          showToast(`Could not load analytics for ${year}: ${err.message}`, 'error');
+        }
       } finally {
         setAnalyticsLoading(false);
         if (selectEl) {
@@ -1438,7 +1469,9 @@
       try {
         await saveBill({ ...s, currentStatus: 'Paid', payDate: todayISO() });
       } catch (err) {
-        showToast(`Could not update bill: ${err.message}`, 'error');
+        if (err.message !== 'Session expired') {
+          showToast(`Could not update bill: ${err.message}`, 'error');
+        }
       }
     };
 
@@ -1567,7 +1600,9 @@
           await saveBill(payload);
           closeBillModal();
         } catch (err) {
-          showToast(`Save failed: ${err.message}`, 'error');
+          if (err.message !== 'Session expired') {
+            showToast(`Save failed: ${err.message}`, 'error');
+          }
         }
       });
 
