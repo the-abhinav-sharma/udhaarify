@@ -630,7 +630,7 @@
 
         <div class="pt-2 flex gap-2.5">
           <button type="button" id="cancel-bill-btn" class="flex-1 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancel</button>
-          <button type="submit" class="flex-[2] min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 transition active:scale-[0.98]">Save Bill</button>
+          <button type="submit" id="save-bill-btn" class="flex-[2] min-h-[44px] rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 transition active:scale-[0.98]">Save Bill</button>
         </div>
       </form>
     </div>
@@ -796,6 +796,11 @@
       document.getElementById('login-modal').classList.add('flex');
     };
 
+    const closeBillModal = () => {
+      document.getElementById('bill-modal').classList.add('hidden');
+      document.getElementById('bill-modal').classList.remove('flex');
+    };
+
     const handleSessionInvalidated = (message = 'Signed in on another device. Please sign in again.') => {
       state.token = null;
       state.username = '';
@@ -856,9 +861,7 @@
       if (text) text.textContent = 'Checking...';
 
       try {
-        const res = await fetch(`${state.apiBaseUrl.replace(/\/+$/, '')}/health`, {
-          method: 'GET'
-        });
+        const res = await fetch(`${state.apiBaseUrl.replace(/\/+$/, '')}/health`, { method: 'GET' });
         if (!res.ok) throw new Error(`Status ${res.status}`);
         if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
         if (text) text.textContent = 'Healthy';
@@ -1069,14 +1072,6 @@
       if (headerLogoutBtn) headerLogoutBtn.classList.toggle('hidden', !state.token);
     };
 
-    const renderAll = () => {
-      populateCardSelect();
-      renderOverview();
-      renderBills();
-      if (state.activeView === 'analytics') renderCharts();
-      lucide.createIcons();
-    };
-
     const populateCardSelect = () => {
       const sel = document.getElementById('bill-code');
       sel.innerHTML = '';
@@ -1186,7 +1181,6 @@
         return matchQ && matchF && matchMonth;
       });
 
-      // Sort unpaid (due date order) first, then Paid bills
       rows.sort((a, b) => {
         const aPaid = (a.currentStatus || '').toLowerCase() === 'paid' ? 1 : 0;
         const bPaid = (b.currentStatus || '').toLowerCase() === 'paid' ? 1 : 0;
@@ -1437,6 +1431,14 @@
       });
     };
 
+    const renderAll = () => {
+      populateCardSelect();
+      renderOverview();
+      renderBills();
+      if (state.activeView === 'analytics') renderCharts();
+      lucide.createIcons();
+    };
+
     const openAddBill = () => {
       document.getElementById('bill-modal-title').textContent = 'Add Credit Card Bill';
       document.getElementById('bill-form').reset();
@@ -1469,11 +1471,6 @@
       document.getElementById('bill-remarks').value = s.remarks || '';
       document.getElementById('bill-modal').classList.remove('hidden');
       document.getElementById('bill-modal').classList.add('flex');
-    };
-
-    const closeBillModal = () => {
-      document.getElementById('bill-modal').classList.add('hidden');
-      document.getElementById('bill-modal').classList.remove('flex');
     };
 
     const saveBill = async (payload) => {
@@ -1608,6 +1605,10 @@
 
       document.getElementById('bill-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const saveBtn = document.getElementById('save-bill-btn');
+        const cancelBtn = document.getElementById('cancel-bill-btn');
+        const originalBtnHtml = saveBtn ? saveBtn.innerHTML : 'Save Bill';
+
         const code = document.getElementById('bill-code').value;
         const payload = {
           key: { code, stmtMonthYear: document.getElementById('bill-month').value.trim() },
@@ -1621,6 +1622,18 @@
           remarks: document.getElementById('bill-remarks').value.trim(),
           username: state.username
         };
+
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.classList.add('opacity-75', 'cursor-not-allowed');
+          saveBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Saving...</span>`;
+        }
+        if (cancelBtn) {
+          cancelBtn.disabled = true;
+          cancelBtn.classList.add('opacity-60', 'cursor-not-allowed');
+        }
+        lucide.createIcons();
+
         try {
           await saveBill(payload);
           closeBillModal();
@@ -1628,6 +1641,17 @@
           if (err.message !== 'Session expired') {
             showToast(`Save failed: ${err.message}`, 'error');
           }
+        } finally {
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            saveBtn.innerHTML = originalBtnHtml;
+          }
+          if (cancelBtn) {
+            cancelBtn.disabled = false;
+            cancelBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+          }
+          lucide.createIcons();
         }
       });
 
