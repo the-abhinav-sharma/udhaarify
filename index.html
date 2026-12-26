@@ -735,6 +735,7 @@
       const due = new Date(dueDateStr); due.setHours(0, 0, 0, 0);
       const diffDays = Math.round((due - now) / (1000 * 60 * 60 * 24));
       if (diffDays < 0 || status === 'Overdue') return { text: `${dueDateStr} (Overdue)`, cls: 'text-rose-600 dark:text-rose-400 font-semibold' };
+      if (diffDays <= 2) return { text: `${dueDateStr} (In ${diffDays}d)`, cls: 'text-rose-600 dark:text-rose-400 font-semibold' };
       if (diffDays <= 5) return { text: `${dueDateStr} (In ${diffDays}d)`, cls: 'text-amber-600 dark:text-amber-400 font-semibold' };
       return { text: dueDateStr, cls: 'text-slate-600 dark:text-slate-400' };
     };
