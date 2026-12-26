@@ -334,6 +334,14 @@
             </button>
           </div>
 
+          <!-- Toggle Previous Months Bills -->
+          <div id="bills-history-toggle-wrap" class="flex justify-center">
+            <button id="bills-toggle-history-btn" type="button" class="min-h-[38px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="history" class="w-3.5 h-3.5"></i>
+              <span id="bills-toggle-history-label">View all</span>
+            </button>
+          </div>
+
           <!-- MOBILE CARD LIST (< 768px) -->
           <div id="bills-mobile-list" class="md:hidden space-y-3"></div>
 
@@ -682,8 +690,9 @@
       token: localStorage.getItem('cc_token') || null,
       username: localStorage.getItem('cc_username') || '',
       filterStatus: 'All',
-      sortBy: 'month',
-      sortAsc: false,
+      showAllMonths: false,
+      sortBy: 'dueDate',
+      sortAsc: true,
       cardNames: {},
       statements: [],
       monthlyTotals: [],
@@ -1161,34 +1170,46 @@
           : 'chip-btn shrink-0 min-h-[38px] px-4 rounded-full text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition';
       });
 
+      const now = new Date();
+      const currentMonthYear = `${String(now.getMonth() + 1).padStart(2, '0')}${now.getFullYear()}`;
+      const currentMonthLabel = formatMonthYear(currentMonthYear);
+      const isCurrentMonthBill = (s) =>
+        s.key?.stmtMonthYear === currentMonthYear;
+
       const rows = state.statements.filter(s => {
         const code = s.key?.code || '';
         const month = s.key?.stmtMonthYear || '';
         const name = s.name || state.cardNames[code] || code;
         const matchQ = !q || name.toLowerCase().includes(q) || code.toLowerCase().includes(q) || month.includes(q);
         const matchF = state.filterStatus === 'All' || s.currentStatus === state.filterStatus;
-        return matchQ && matchF;
+        const matchMonth = state.showAllMonths || q.length > 0 || isCurrentMonthBill(s);
+        return matchQ && matchF && matchMonth;
       });
 
-      const toMonthSortKey = (mmYYYY) => (!mmYYYY || mmYYYY.length !== 6) ? '' : `${mmYYYY.slice(2)}${mmYYYY.slice(0, 2)}`;
-
+      // Sort unpaid (due date order) first, then Paid bills
       rows.sort((a, b) => {
-        if (state.sortBy === 'month') {
-          const ma = toMonthSortKey(a.key?.stmtMonthYear);
-          const mb = toMonthSortKey(b.key?.stmtMonthYear);
-          const cmp = state.sortAsc ? ma.localeCompare(mb) : mb.localeCompare(ma);
-          if (cmp !== 0) return cmp;
-          return (a.dueDate || '').localeCompare(b.dueDate || '');
-        }
-        const da = a.dueDate || '';
-        const db = b.dueDate || '';
+        const aPaid = (a.currentStatus || '').toLowerCase() === 'paid' ? 1 : 0;
+        const bPaid = (b.currentStatus || '').toLowerCase() === 'paid' ? 1 : 0;
+        if (aPaid !== bPaid) return aPaid - bPaid;
+
+        const da = a.dueDate || '9999-12-31';
+        const db = b.dueDate || '9999-12-31';
         return state.sortAsc ? da.localeCompare(db) : db.localeCompare(da);
       });
 
-      document.getElementById('bills-count-label').textContent = `Showing ${rows.length} bill${rows.length === 1 ? '' : 's'}`;
-      document.getElementById('bills-sort-label').textContent = state.sortBy === 'month'
-        ? (state.sortAsc ? 'Month ↑' : 'Month ↓')
-        : (state.sortAsc ? 'Due Date ↑' : 'Due Date ↓');
+      const prevCount = state.statements.filter(s => !isCurrentMonthBill(s)).length;
+      const historyWrap = document.getElementById('bills-history-toggle-wrap');
+      const historyLabel = document.getElementById('bills-toggle-history-label');
+      if (historyWrap && historyLabel) {
+        historyWrap.classList.toggle('hidden', prevCount === 0);
+        historyLabel.textContent = state.showAllMonths
+          ? `Show ${currentMonthLabel} only`
+          : `View all (${state.statements.length})`;
+      }
+
+      const scopeLabel = state.showAllMonths ? 'all months' : currentMonthLabel;
+      document.getElementById('bills-count-label').textContent = `Showing ${rows.length} bill${rows.length === 1 ? '' : 's'} (${scopeLabel})`;
+      document.getElementById('bills-sort-label').textContent = state.sortAsc ? 'Due Date ↑' : 'Due Date ↓';
 
       const mobileList = document.getElementById('bills-mobile-list');
       const desktopTbody = document.getElementById('bills-desktop-tbody');
@@ -1547,14 +1568,18 @@
       document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchView(b.dataset.nav)));
       document.querySelectorAll('[data-nav-link]').forEach(b => b.addEventListener('click', () => {
         if (b.dataset.navLink === 'bills') {
-          state.sortBy = 'month';
-          state.sortAsc = false;
+          state.sortBy = 'dueDate';
+          state.sortAsc = true;
           renderBills();
         }
         switchView(b.dataset.navLink);
       }));
       document.getElementById('bills-sort-btn').addEventListener('click', () => {
         state.sortAsc = !state.sortAsc;
+        renderBills();
+      });
+      document.getElementById('bills-toggle-history-btn').addEventListener('click', () => {
+        state.showAllMonths = !state.showAllMonths;
         renderBills();
       });
 
